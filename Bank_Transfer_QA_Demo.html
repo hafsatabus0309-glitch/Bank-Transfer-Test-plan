@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>NairaLink — Bank Transfer QA Demo</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --canvas:#F6F4EE;
+    --panel:#FFFFFF;
+    --ink:#151B15;
+    --ink-soft:#5B6660;
+    --brand:#0B6E4F;
+    --brand-dark:#084F39;
+    --brand-tint:#E6F1EC;
+    --console-bg:#0E1512;
+    --console-panel:#161F1A;
+    --console-line:#28352D;
+    --console-text:#DCE7DF;
+    --console-dim:#7C9089;
+    --gold:#BD8F3B;
+    --danger:#B3261E;
+    --danger-tint:#FBEAE9;
+    --warn:#9A6B14;
+    --warn-tint:#FBF1DD;
+    --ok:#0B6E4F;
+    --ok-tint:#E6F1EC;
+    --radius:10px;
+    --mono:'JetBrains Mono', ui-monospace, monospace;
+    --sans:'IBM Plex Sans', system-ui, sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--canvas);color:var(--ink);font-family:var(--sans);}
+  a{color:inherit;}
+
+  .app-shell{display:grid;grid-template-columns:340px 1fr;min-height:100vh;}
+  @media (max-width:920px){.app-shell{grid-template-columns:1fr;}}
+
+  /* ===== CONSOLE (left) ===== */
+  .console{background:var(--console-bg);color:var(--console-text);padding:22px 20px 40px;font-family:var(--mono);}
+  .console-title{font-family:var(--sans);font-weight:700;font-size:15px;letter-spacing:.02em;color:#fff;display:flex;align-items:center;gap:8px;}
+  .console-title .dot{width:8px;height:8px;border-radius:50%;background:var(--gold);}
+  .console-sub{font-size:11px;color:var(--console-dim);margin-top:2px;margin-bottom:18px;font-family:var(--sans);}
+
+  .status-strip{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:22px;}
+  .pill{font-size:10.5px;padding:4px 9px;border-radius:100px;border:1px solid var(--console-line);color:var(--console-dim);font-family:var(--sans);font-weight:500;transition:all .15s;}
+  .pill.on-ok{background:rgba(11,110,79,.25);color:#7FE0B8;border-color:rgba(127,224,184,.3);}
+  .pill.on-warn{background:rgba(189,143,59,.22);color:#F0C875;border-color:rgba(240,200,117,.3);}
+  .pill.on-bad{background:rgba(179,38,30,.25);color:#F19992;border-color:rgba(241,153,146,.35);}
+
+  .console h3{font-family:var(--sans);font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--console-dim);margin:22px 0 10px;font-weight:600;}
+  .console-card{background:var(--console-panel);border:1px solid var(--console-line);border-radius:8px;padding:12px 13px;margin-bottom:8px;}
+  .acct-row{display:flex;justify-content:space-between;font-size:11.5px;padding:3px 0;color:var(--console-text);}
+  .acct-row span:first-child{color:var(--console-dim);}
+  .acct-label{font-size:10px;color:var(--console-dim);text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px;}
+
+  .toggle-row{display:flex;align-items:center;justify-content:space-between;padding:9px 2px;border-bottom:1px solid var(--console-line);font-size:12px;}
+  .toggle-row:last-child{border-bottom:none;}
+  .toggle-row label{max-width:210px;line-height:1.35;font-family:var(--sans);}
+  .switch{position:relative;width:34px;height:19px;flex-shrink:0;margin-left:10px;}
+  .switch input{opacity:0;width:0;height:0;}
+  .slider{position:absolute;inset:0;background:#3A473F;border-radius:20px;cursor:pointer;transition:.15s;}
+  .slider:before{content:"";position:absolute;height:14px;width:14px;left:2.5px;top:2.5px;background:#DCE7DF;border-radius:50%;transition:.15s;}
+  input:checked + .slider{background:var(--brand);}
+  input:checked + .slider:before{transform:translateX(15px);background:#fff;}
+
+  .console-btn{width:100%;background:transparent;border:1px solid var(--console-line);color:var(--console-text);font-family:var(--sans);font-size:12px;font-weight:500;padding:8px 10px;border-radius:7px;cursor:pointer;margin-top:8px;transition:.15s;}
+  .console-btn:hover{border-color:var(--gold);color:#F0C875;}
+  .console-note{font-family:var(--sans);font-size:11px;color:var(--console-dim);line-height:1.5;margin-top:8px;}
+
+  /* ===== MAIN (right) ===== */
+  .main{padding:30px 34px 60px;max-width:920px;}
+  .main-header{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:26px;flex-wrap:wrap;gap:6px;}
+  .brand{font-weight:700;font-size:20px;letter-spacing:-0.01em;}
+  .brand .accent{color:var(--brand);}
+  .main-header .tag{font-size:12px;color:var(--ink-soft);}
+
+  .card{background:var(--panel);border:1px solid #E7E3D8;border-radius:var(--radius);padding:24px;margin-bottom:20px;}
+  .card h2{font-size:14px;margin:0 0 4px;}
+  .card .lead{font-size:12.5px;color:var(--ink-soft);margin:0 0 18px;}
+
+  .field{margin-bottom:16px;}
+  .field label{display:block;font-size:12px;font-weight:600;margin-bottom:6px;color:var(--ink);}
+  .field .hint{font-size:11px;color:var(--ink-soft);margin-top:5px;}
+  input[type=text],input[type=number],input[type=password],select{
+    width:100%;padding:11px 12px;border:1.5px solid #DDD8CA;border-radius:8px;font-size:14px;
+    font-family:var(--sans);background:#FFFEFB;color:var(--ink);
+  }
+  input:focus,select:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-tint);}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+  @media (max-width:600px){.row2{grid-template-columns:1fr;}}
+
+  .seg{display:flex;border:1.5px solid #DDD8CA;border-radius:8px;overflow:hidden;}
+  .seg button{flex:1;padding:10px;border:none;background:#FFFEFB;font-family:var(--sans);font-size:13px;font-weight:600;color:var(--ink-soft);cursor:pointer;}
+  .seg button.active{background:var(--brand);color:#fff;}
+
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--brand);color:#fff;border:none;
+    padding:12px 20px;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;font-family:var(--sans);transition:.15s;}
+  .btn:hover{background:var(--brand-dark);}
+  .btn:disabled{background:#C7C2B4;cursor:not-allowed;}
+  .btn.ghost{background:transparent;color:var(--brand);border:1.5px solid var(--brand);}
+  .btn.ghost:hover{background:var(--brand-tint);}
+  .btn.danger{background:var(--danger);}
+  .btn.danger:hover{background:#8f221c;}
+
+  .pin-dots{display:flex;gap:10px;margin:6px 0 14px;}
+  .pin-dots input{width:48px;height:52px;text-align:center;font-size:20px;font-family:var(--mono);}
+
+  .banner{padding:13px 15px;border-radius:8px;font-size:13px;margin-bottom:16px;display:flex;gap:10px;align-items:flex-start;line-height:1.5;}
+  .banner.ok{background:var(--ok-tint);color:var(--brand-dark);border:1px solid #BEE0D0;}
+  .banner.bad{background:var(--danger-tint);color:var(--danger);border:1px solid #F2C7C4;}
+  .banner.warn{background:var(--warn-tint);color:var(--warn);border:1px solid #EFDBA3;}
+  .banner b{font-weight:700;}
+
+  .receipt{border:1.5px dashed #C9C2AD;border-radius:8px;padding:18px;background:#FFFDF7;font-family:var(--mono);font-size:12.5px;}
+  .receipt-row{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px dashed #E6E0CF;}
+  .receipt-row:last-child{border-bottom:none;}
+  .receipt-row span:first-child{color:var(--ink-soft);}
+  .ref{color:var(--gold);font-weight:700;}
+
+  table{width:100%;border-collapse:collapse;font-size:12.5px;}
+  th{text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-soft);padding:8px 10px;border-bottom:1.5px solid #E7E3D8;}
+  td{padding:9px 10px;border-bottom:1px solid #F0ECE0;font-family:var(--mono);}
+  tr:last-child td{border-bottom:none;}
+  .badge{font-size:10px;padding:2px 7px;border-radius:100px;font-family:var(--sans);font-weight:600;}
+  .badge.SUCCESS{background:var(--ok-tint);color:var(--brand-dark);}
+  .badge.FAILED{background:var(--danger-tint);color:var(--danger);}
+  .badge.BLOCKED{background:var(--warn-tint);color:var(--warn);}
+
+  .log{max-height:220px;overflow-y:auto;font-family:var(--mono);font-size:11.5px;background:#FFFDF7;border:1px solid #E7E3D8;border-radius:8px;padding:10px 12px;}
+  .log-line{padding:3px 0;color:var(--ink-soft);border-bottom:1px dashed #F0ECE0;}
+  .log-line:last-child{border-bottom:none;}
+  .log-line .t{color:#B8B0A0;margin-right:6px;}
+  .log-line.ok{color:var(--brand-dark);}
+  .log-line.bad{color:var(--danger);}
+  .log-line.warn{color:var(--warn);}
+
+  details{margin-top:6px;}
+  summary{cursor:pointer;font-size:12.5px;font-weight:600;color:var(--brand-dark);}
+  pre{background:#101823;color:#DCE7DF;font-family:var(--mono);font-size:11.5px;padding:14px;border-radius:8px;overflow-x:auto;white-space:pre-wrap;}
+  textarea{width:100%;min-height:110px;font-family:var(--mono);font-size:11.5px;background:#101823;color:#DCE7DF;border:none;border-radius:8px;padding:14px;}
+  .small-note{font-size:11.5px;color:var(--ink-soft);line-height:1.6;}
+  .tc-tag{display:inline-block;background:var(--brand-tint);color:var(--brand-dark);font-family:var(--mono);font-size:10.5px;padding:2px 6px;border-radius:5px;margin-left:6px;}
+</style>
+</head>
+<body>
+
+<div class="app-shell">
+
+  <!-- ============ LEFT: QA CONTROL CONSOLE ============ -->
+  <aside class="console">
+    <div class="console-title"><span class="dot"></span>QA CONTROL CONSOLE</div>
+    <div class="console-sub">Bank Transfer Test Plan — v1.0 · use these controls to set up preconditions before running a test case</div>
+
+    <div class="status-strip" id="statusStrip"></div>
+
+    <h3>Mock Accounts</h3>
+    <div class="console-card">
+      <div class="acct-label">Sender (logged-in user)</div>
+      <div class="acct-row"><span>Account</span><span id="senderAcctNo"></span></div>
+      <div class="acct-row"><span>Bank</span><span>Rahama MFB</span></div>
+      <div class="acct-row"><span>Balance</span><span id="senderBalance"></span></div>
+      <div class="acct-row"><span>PIN</span><span>1234</span></div>
+      <div class="acct-row"><span>Daily limit</span><span>₦1,000,000</span></div>
+      <div class="acct-row"><span>Used today</span><span id="dailyUsed"></span></div>
+    </div>
+    <div class="console-card">
+      <div class="acct-label">Recipient directory (for lookup)</div>
+      <div class="acct-row"><span>0022233344</span><span>Zenith · Amina Yusuf</span></div>
+      <div class="acct-row"><span>0033344455</span><span>GTBank · Ibrahim Sule</span></div>
+      <div class="acct-row"><span>0011122233</span><span>Rahama MFB · (= sender, self)</span></div>
+      <div class="acct-row"><span>0099988877</span><span>Rahama MFB · Bala Grace</span></div>
+    </div>
+
+    <h3>Test Conditions</h3>
+    <div class="console-card">
+      <div class="toggle-row">
+        <label>Maintenance mode <span class="tc-tag">TC-013</span></label>
+        <label class="switch"><input type="checkbox" id="toggleMaintenance"><span class="slider"></span></label>
+      </div>
+      <div class="toggle-row">
+        <label>Simulate network drop on next transfer <span class="tc-tag">TC-011</span></label>
+        <label class="switch"><input type="checkbox" id="toggleNetworkDrop"><span class="slider"></span></label>
+      </div>
+      <div class="toggle-row">
+        <label>Shorten session idle timeout to 20s <span class="tc-tag">TC-015</span></label>
+        <label class="switch"><input type="checkbox" id="toggleFastTimeout"></label>
+      </div>
+    </div>
+    <button class="console-btn" id="btnUnlock">🔓 Reset PIN attempts / unlock account <span class="tc-tag">TC-008</span></button>
+    <button class="console-btn" id="btnResetDaily">↺ Reset daily transfer counter</button>
+    <button class="console-btn" id="btnResetAll">⟲ Reset entire demo (balances, history, log)</button>
+
+    <h3>Session</h3>
+    <div class="console-card">
+      <div class="acct-row"><span>State</span><span id="sessionState">Active</span></div>
+      <div class="acct-row"><span>Failed PIN attempts</span><span id="failCount">0 / 3</span></div>
+      <div class="acct-row"><span>Idle since last action</span><span id="idleClock">0s</span></div>
+    </div>
+
+    <div class="console-note">This console simulates the state a real QA sandbox environment would expose (feature flags, account fixtures, session store) so every test case in the spreadsheet can be executed against something concrete.</div>
+  </aside>
+
+  <!-- ============ RIGHT: CUSTOMER-FACING APP ============ -->
+  <main class="main">
+    <div class="main-header">
+      <div class="brand"><span class="accent">Naira</span>Link</div>
+      <div class="tag">Demo transfer flow for QA execution — no real funds move</div>
+    </div>
+
+    <div id="banners"></div>
+
+    <!-- STEP CARD -->
+    <div class="card" id="transferCard">
+      <h2>Send money</h2>
+      <p class="lead">Simulates both intra-bank and inter-bank (NIP-style) transfers, with the validation and security rules under test.</p>
+
+      <div class="field">
+        <label>Transfer type</label>
+        <div class="seg">
+          <button type="button" class="active" data-type="same">Same Bank</button>
+          <button type="button" data-type="other">Other Bank</button>
+        </div>
+      </div>
+
+      <div class="row2">
+        <div class="field" id="bankField" style="display:none">
+          <label>Recipient bank</label>
+          <select id="bankSelect">
+            <option>Zenith Bank</option>
+            <option>GTBank</option>
+            <option>Access Bank</option>
+            <option>UBA</option>
+            <option>First Bank</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Recipient account number</label>
+          <input type="text" id="acctInput" maxlength="20" placeholder="10-digit NUBAN">
+          <div class="hint" id="acctResolved"></div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Amount (₦)</label>
+        <input type="text" id="amountInput" placeholder="e.g. 5000">
+      </div>
+
+      <button class="btn" id="btnProceed">Proceed to authentication →</button>
+    </div>
+
+    <!-- PIN CARD -->
+    <div class="card" id="pinCard" style="display:none">
+      <h2>Enter your transaction PIN</h2>
+      <p class="lead">Confirming transfer of <b id="pinSummary"></b></p>
+      <div class="pin-dots">
+        <input type="password" maxlength="1" class="pindigit">
+        <input type="password" maxlength="1" class="pindigit">
+        <input type="password" maxlength="1" class="pindigit">
+        <input type="password" maxlength="1" class="pindigit">
+      </div>
+      <div style="display:flex;gap:10px;">
+        <button class="btn" id="btnConfirm">Confirm transfer</button>
+        <button class="btn ghost" id="btnCancel">Cancel</button>
+      </div>
+      <p class="small-note" style="margin-top:12px;">Tip for TC-012: click <i>Confirm transfer</i> twice rapidly to test duplicate-submission handling.</p>
+    </div>
+
+    <!-- RECEIPT CARD -->
+    <div class="card" id="receiptCard" style="display:none">
+      <h2>Transfer receipt</h2>
+      <div class="receipt" id="receiptBody"></div>
+      <button class="btn ghost" id="btnNewTransfer" style="margin-top:16px;">Start a new transfer</button>
+    </div>
+
+    <!-- HISTORY -->
+    <div class="card">
+      <h2>Transaction history <span class="tc-tag">TC-003</span></h2>
+      <table>
+        <thead><tr><th>Time</th><th>Recipient</th><th>Bank</th><th>Amount</th><th>Reference</th><th>Status</th></tr></thead>
+        <tbody id="historyBody"><tr><td colspan="6" style="color:var(--ink-soft);font-family:var(--sans);">No transfers yet.</td></tr></tbody>
+      </table>
+    </div>
+
+    <!-- EVENT / AUDIT LOG -->
+    <div class="card">
+      <h2>Event log</h2>
+      <p class="lead">Every system decision, timestamped — use this to compare Actual Result against Expected Result in the test case sheet.</p>
+      <div class="log" id="eventLog"></div>
+    </div>
+
+    <!-- MOCK API CONSOLE -->
+    <div class="card">
+      <h2>Mock API console <span class="tc-tag">TC-016 / TC-017</span></h2>
+      <p class="lead">Shows the request the app "sent" for the last transfer attempt. Edit it and replay to test tampering / injection handling, the way you would in Postman.</p>
+      <textarea id="apiPayload">{ "info": "Submit a transfer above to populate this." }</textarea>
+      <div style="margin-top:10px;display:flex;gap:10px;">
+        <button class="btn ghost" id="btnReplay">Replay this request (no PIN / no re-auth)</button>
+      </div>
+      <div id="apiResult"></div>
+    </div>
+
+    <!-- LOAD TEST -->
+    <div class="card">
+      <h2>Concurrency / load simulator <span class="tc-tag">TC-018 / TC-019</span></h2>
+      <p class="lead">Fires many simultaneous transfer requests against the same in-memory ledger, so you can check for double-processing and measure response time — a lightweight stand-in for a JMeter run against a real endpoint.</p>
+      <div class="row2" style="margin-bottom:14px;">
+        <div class="field"><label>Concurrent requests</label><input type="text" id="loadN" value="50"></div>
+        <div class="field"><label>Amount each (₦)</label><input type="text" id="loadAmt" value="100"></div>
+      </div>
+      <button class="btn" id="btnLoadTest">Run concurrent transfers</button>
+      <div id="loadResult" style="margin-top:14px;"></div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+(function(){
+  const NGN = n => '₦' + Number(n).toLocaleString('en-NG', {minimumFractionDigits:2, maximumFractionDigits:2});
+  const now = () => new Date().toLocaleTimeString('en-GB', {hour12:false});
+  const genRef = () => 'NL' + Date.now().toString().slice(-8) + Math.floor(Math.random()*90+10);
+
+  const directory = {
+    '0022233344': {bank:'Zenith Bank', name:'Amina Yusuf'},
+    '0033344455': {bank:'GTBank', name:'Ibrahim Sule'},
+    '0011122233': {bank:'Rahama MFB', name:'You (own account)'},
+    '0099988877': {bank:'Rahama MFB', name:'Bala Grace'},
+  };
+
+  let state = {
+    senderAcct: '0011122233',
+    balance: 75000,
+    pin: '1234',
+    dailyLimit: 1000000,
+    dailyUsed: 0,
+    failCount: 0,
+    locked: false,
+    lockUntil: 0,
+    maintenance: false,
+    networkDropArmed: false,
+    fastTimeout: false,
+    sessionActive: true,
+    lastActivity: Date.now(),
+    processing: false,        // guards duplicate submission
+    idempotencyKeys: new Set(),
+    history: [],
+    lastRequest: null,
+  };
+
+  const el = id => document.getElementById(id);
+  const logBox = el('eventLog');
+  function log(msg, kind){
+    const div = document.createElement('div');
+    div.className = 'log-line' + (kind ? ' '+kind : '');
+    div.innerHTML = '<span class="t">'+now()+'</span>' + msg;
+    logBox.prepend(div);
+  }
+  function banner(msg, kind){
+    const b = document.createElement('div');
+    b.className = 'banner ' + kind;
+    b.innerHTML = msg;
+    el('banners').innerHTML = '';
+    el('banners').appendChild(b);
+  }
+  function clearBanner(){ el('banners').innerHTML = ''; }
+
+  function refreshStrip(){
+    const strip = el('statusStrip');
+    strip.innerHTML = '';
+    const items = [
+      {label: state.maintenance ? 'MAINTENANCE MODE' : 'SYSTEM ONLINE', cls: state.maintenance ? 'on-bad' : 'on-ok'},
+      {label: state.locked ? 'ACCOUNT LOCKED' : 'PIN OK', cls: state.locked ? 'on-bad' : 'on-ok'},
+      {label: state.sessionActive ? 'SESSION ACTIVE' : 'SESSION EXPIRED', cls: state.sessionActive ? 'on-ok' : 'on-warn'},
+      {label: state.networkDropArmed ? 'NETWORK DROP ARMED' : 'NETWORK STABLE', cls: state.networkDropArmed ? 'on-warn' : 'on-ok'},
+    ];
+    items.forEach(i=>{
+      const p = document.createElement('span');
+      p.className = 'pill ' + i.cls;
+      p.textContent = i.label;
+      strip.appendChild(p);
+    });
+    el('senderAcctNo').textContent = state.senderAcct;
+    el('senderBalance').textContent = NGN(state.balance);
+    el('dailyUsed').textContent = NGN(state.dailyUsed) + ' / ' + NGN(state.dailyLimit);
+    el('sessionState').textContent = state.sessionActive ? 'Active' : 'Expired — re-auth required';
+    el('failCount').textContent = state.failCount + ' / 3' + (state.locked ? ' (LOCKED)' : '');
+  }
+  refreshStrip();
+
+  // ---------- idle / session timeout (TC-015) ----------
+  setInterval(()=>{
+    const idleMs = Date.now() - state.lastActivity;
+    el('idleClock').textContent = Math.floor(idleMs/1000) + 's';
+    const limit = state.fastTimeout ? 20000 : 5*60*1000;
+    if (state.sessionActive && idleMs > limit){
+      state.sessionActive = false;
+      refreshStrip();
+      log('Session expired after idle timeout. Re-authentication required before resuming transfer.', 'warn');
+      if (el('pinCard').style.display !== 'none'){
+        banner('<b>Session expired.</b> You were idle too long — please log in again before confirming this transfer.', 'warn');
+        el('pinCard').style.display = 'none';
+      }
+    }
+  }, 1000);
+  document.addEventListener('click', ()=>{ state.lastActivity = Date.now(); if(!state.sessionActive){ /* stays expired until explicit re-auth below */ } });
+
+  function reauth(){
+    state.sessionActive = true;
+    state.lastActivity = Date.now();
+    refreshStrip();
+    log('User re-authenticated. Session resumed.', 'ok');
+  }
+
+  // ---------- toggles ----------
+  el('toggleMaintenance').addEventListener('change', e=>{
+    state.maintenance = e.target.checked;
+    refreshStrip();
+    log('Maintenance mode turned <b>'+(state.maintenance?'ON':'OFF')+'</b> by tester.', 'warn');
+  });
+  el('toggleNetworkDrop').addEventListener('change', e=>{
+    state.networkDropArmed = e.target.checked;
+    refreshStrip();
+    log('Network-drop simulation ' + (state.networkDropArmed ? 'armed for the next transfer.' : 'disarmed.'), 'warn');
+  });
+  el('toggleFastTimeout').addEventListener('change', e=>{
+    state.fastTimeout = e.target.checked;
+    log('Session idle timeout set to ' + (state.fastTimeout ? '20 seconds (test mode)' : '5 minutes (default)') + '.', 'warn');
+  });
+  el('btnUnlock').addEventListener('click', ()=>{
+    state.failCount = 0; state.locked = false; refreshStrip();
+    log('Tester manually reset failed-PIN counter and unlocked the account.', 'ok');
+  });
+  el('btnResetDaily').addEventListener('click', ()=>{
+    state.dailyUsed = 0; refreshStrip();
+    log('Tester reset the daily transfer counter.', 'ok');
+  });
+  el('btnResetAll').addEventListener('click', ()=>{
+    state.balance = 75000; state.dailyUsed = 0; state.failCount = 0; state.locked = false;
+    state.maintenance = false; state.networkDropArmed = false; state.sessionActive = true;
+    state.history = []; state.idempotencyKeys.clear();
+    el('historyBody').innerHTML = '<tr><td colspan="6" style="color:var(--ink-soft);font-family:var(--sans);">No transfers yet.</td></tr>';
+    logBox.innerHTML = '';
+    el('toggleMaintenance').checked = false; el('toggleNetworkDrop').checked = false; el('toggleFastTimeout').checked = false;
+    resetTransferForm();
+    refreshStrip();
+    log('Demo fully reset to initial fixtures.', 'ok');
+  });
+
+  // ---------- transfer type segment ----------
+  let transferType = 'same';
+  document.querySelectorAll('.seg button').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      document.querySelectorAll('.seg button').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      transferType = btn.dataset.type;
+      el('bankField').style.display = transferType === 'other' ? 'block' : 'none';
+    });
+  });
+
+  // sanitize + resolve account number as the user types (TC-005, TC-006, TC-016)
+  el('acctInput').addEventListener('input', e=>{
+    const raw = e.target.value;
+    const clean = raw.replace(/[^0-9]/g, '').slice(0,10);
+    if (raw !== clean) {
+      log('Rejected non-numeric characters in account number field (input sanitised): <code>'+escapeHtml(raw)+'</code> → <code>'+clean+'</code>.', 'warn');
+    }
+    e.target.value = clean;
+    const hint = el('acctResolved');
+    if (clean.length === 10 && directory[clean]){
+      hint.textContent = '✓ Resolved: ' + directory[clean].name + ' — ' + directory[clean].bank;
+      hint.style.color = 'var(--brand-dark)';
+    } else if (clean.length === 10){
+      hint.textContent = '✗ Account not found in bank directory.';
+      hint.style.color = 'var(--danger)';
+    } else {
+      hint.textContent = '';
+    }
+  });
+  function escapeHtml(s){ return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+  function resetTransferForm(){
+    el('transferCard').style.display='block';
+    el('pinCard').style.display='none';
+    el('receiptCard').style.display='none';
+    el('acctInput').value=''; el('amountInput').value=''; el('acctResolved').textContent='';
+    clearBanner();
+  }
+  el('btnNewTransfer').addEventListener('click', resetTransferForm);
+  el('btnCancel').addEventListener('click', ()=>{ resetTransferForm(); log('User cancelled at PIN step.'); });
+
+  // ---------- Proceed → validation (TC-004,005,006,009,010,014) ----------
+  el('btnProceed').addEventListener('click', ()=>{
+    clearBanner();
+    state.lastActivity = Date.now();
+
+    if (state.maintenance){
+      banner('<b>Service temporarily unavailable.</b> NairaLink is undergoing scheduled maintenance. Please try again shortly. No transaction has been created.', 'warn');
+      log('Transfer blocked: system in maintenance mode.', 'warn');
+      return;
+    }
+    if (state.locked){
+      banner('<b>Account locked.</b> Too many incorrect PIN attempts. Use the console to unlock, or wait for the lock to expire.', 'bad');
+      log('Transfer blocked: account is locked.', 'bad');
+      return;
+    }
+    if (!state.sessionActive){
+      banner('<b>Session expired.</b> Please re-authenticate to continue.', 'warn');
+      log('Transfer blocked: session expired before submission.', 'warn');
+      return;
+    }
+
+    const acct = el('acctInput').value.trim();
+    const amountRaw = el('amountInput').value.trim();
+    const bank = transferType === 'same' ? 'Rahama MFB' : el('bankSelect').value;
+
+    if (acct.length !== 10 || !/^[0-9]{10}$/.test(acct)){
+      banner('<b>Invalid account number.</b> Enter a valid 10-digit NUBAN.', 'bad');
+      log('Validation failed: account number "'+escapeHtml(acct)+'" is not a valid 10-digit NUBAN.', 'bad');
+      return;
+    }
+    if (!directory[acct]){
+      banner('<b>Invalid account number.</b> This account could not be found.', 'bad');
+      log('Validation failed: account '+acct+' does not exist in directory.', 'bad');
+      return;
+    }
+    const resolved = directory[acct];
+    if (transferType === 'other' && resolved.bank !== bank){
+      banner('<b>Bank mismatch.</b> This account number is registered to <b>'+resolved.bank+'</b>, not '+bank+'. Please check the selected bank and try again.', 'bad');
+      log('Validation failed: name/bank resolution mismatch — account belongs to '+resolved.bank+', user selected '+bank+'.', 'bad');
+      return;
+    }
+    if (transferType === 'same' && resolved.bank !== 'Rahama MFB'){
+      banner('<b>Wrong transfer type.</b> That account is not held with Rahama MFB — choose "Other Bank" instead.', 'bad');
+      return;
+    }
+    if (acct === state.senderAcct){
+      banner('<b>Self-transfer not supported.</b> You cannot transfer to your own account number in this flow. Please choose a different recipient.', 'warn');
+      log('Self-transfer attempt (recipient = sender account) — consistently disallowed with explanatory message.', 'warn');
+      return;
+    }
+
+    const amount = Number(amountRaw);
+    if (!amountRaw || isNaN(amount)){
+      banner('<b>Invalid amount.</b> Enter a numeric amount.', 'bad');
+      log('Validation failed: amount "'+escapeHtml(amountRaw)+'" is not numeric.', 'bad');
+      return;
+    }
+    if (amount <= 0){
+      banner('<b>Invalid amount.</b> Amount must be greater than zero.', 'bad');
+      log('Validation failed: non-positive amount ('+amount+').', 'bad');
+      return;
+    }
+    if (Math.round(amount*100) !== amount*100){
+      banner('<b>Invalid amount.</b> Amount cannot have more than two decimal places (kobo).', 'bad');
+      log('Validation failed: amount has sub-kobo precision ('+amount+').', 'bad');
+      return;
+    }
+    if (amount > state.dailyLimit - state.dailyUsed){
+      banner('<b>Daily limit exceeded.</b> This transfer would exceed your daily limit of '+NGN(state.dailyLimit)+' ('+NGN(state.dailyLimit-state.dailyUsed)+' remaining today).', 'bad');
+      log('Validation failed: amount '+NGN(amount)+' exceeds remaining daily limit '+NGN(state.dailyLimit-state.dailyUsed)+'.', 'bad');
+      return;
+    }
+    if (amount > state.balance){
+      banner('<b>Insufficient funds.</b> Your available balance is '+NGN(state.balance)+'.', 'bad');
+      log('Validation failed: insufficient funds — balance '+NGN(state.balance)+', requested '+NGN(amount)+'.', 'bad');
+      return;
+    }
+
+    // all good -> go to PIN step
+    state.pendingTransfer = { acct, bank, amount, name: resolved.name, requestId: 'req_'+Date.now()+'_'+Math.random().toString(36).slice(2,8) };
+    el('pinSummary').textContent = NGN(amount) + ' to ' + resolved.name + ' (' + bank + ')';
+    el('transferCard').style.display = 'none';
+    el('pinCard').style.display = 'block';
+    document.querySelectorAll('.pindigit').forEach(i=>i.value='');
+    document.querySelector('.pindigit').focus();
+    log('All pre-authentication validation passed for '+NGN(amount)+' → '+acct+'. Awaiting PIN.', 'ok');
+  });
+
+  // auto-advance PIN digit inputs
+  document.querySelectorAll('.pindigit').forEach((inp, idx, arr)=>{
+    inp.addEventListener('input', ()=>{
+      inp.value = inp.value.replace(/[^0-9]/g,'').slice(0,1);
+      if (inp.value && arr[idx+1]) arr[idx+1].focus();
+    });
+  });
+
+  // ---------- Confirm transfer (TC-001,002,007,008,011,012) ----------
+  el('btnConfirm').addEventListener('click', ()=>{
+    state.lastActivity = Date.now();
+
+    if (!state.sessionActive){
+      banner('<b>Session expired.</b> Please re-authenticate to continue.', 'warn');
+      return;
+    }
+    // duplicate-submission guard (TC-012)
+    if (state.processing){
+      log('Duplicate confirm click detected while a request was already processing — second click ignored.', 'warn');
+      return;
+    }
+    const pin = Array.from(document.querySelectorAll('.pindigit')).map(i=>i.value).join('');
+    if (pin.length !== 4){
+      banner('<b>Enter your 4-digit PIN.</b>', 'bad');
+      return;
+    }
+    const tx = state.pendingTransfer;
+    if (!tx) return;
+
+    if (pin !== state.pin){
+      state.failCount++;
+      refreshStrip();
+      log('Incorrect PIN entered (attempt '+state.failCount+' of 3). Transfer not processed, no debit occurs.', 'bad');
+      if (state.failCount >= 3){
+        state.locked = true;
+        refreshStrip();
+        banner('<b>Account locked.</b> Too many incorrect PIN attempts. Please contact support or ask the tester to unlock this demo account.', 'bad');
+        log('Account locked after 3 consecutive incorrect PIN attempts.', 'bad');
+        el('pinCard').style.display = 'none';
+        el('transferCard').style.display = 'block';
+      } else {
+        banner('<b>Incorrect PIN.</b> '+(3-state.failCount)+' attempt(s) remaining before your account is locked.', 'bad');
+      }
+      document.querySelectorAll('.pindigit').forEach(i=>i.value='');
+      document.querySelector('.pindigit').focus();
+      return;
+    }
+
+    // correct PIN -> process (simulate async network call)
+    state.processing = true;
+    el('btnConfirm').disabled = true;
+    el('btnConfirm').textContent = 'Processing…';
+    log('PIN verified. Submitting transfer request ('+tx.requestId+')…');
+
+    state.lastRequest = {
+      request_id: tx.requestId,
+      sender_account: state.senderAcct,
+      recipient_account: tx.acct,
+      recipient_bank: tx.bank,
+      amount: tx.amount,
+      currency: 'NGN',
+      pin_verified: true,
+      timestamp: new Date().toISOString()
+    };
+    el('apiPayload').value = JSON.stringify(state.lastRequest, null, 2);
+    el('apiResult').innerHTML = '';
+
+    const dropNetwork = state.networkDropArmed;
+    if (dropNetwork) state.networkDropArmed = false; // consumed once
+    const delay = dropNetwork ? 1400 : 650;
+
+    setTimeout(()=>{
+      processTransfer(tx, dropNetwork);
+      state.processing = false;
+      el('btnConfirm').disabled = false;
+      el('btnConfirm').textContent = 'Confirm transfer';
+      refreshStrip();
+    }, delay);
+  });
+
+  function processTransfer(tx, simulateDrop){
+    // idempotency check — same request_id can never be applied twice (protects TC-011 & TC-012)
+    if (state.idempotencyKeys.has(tx.requestId)){
+      log('Request '+tx.requestId+' already applied — ignored duplicate commit.', 'warn');
+      return;
+    }
+
+    if (simulateDrop){
+      // Network dropped mid-processing. Correct behaviour: the ledger update is atomic —
+      // either it never touched the balance (rolled back) or it fully committed once (reconciled).
+      const committedBeforeDrop = Math.random() < 0.5; // demo: show both recoverable outcomes
+      if (!committedBeforeDrop){
+        log('Simulated network interruption occurred <b>before</b> the ledger commit. Transaction fully rolled back — no debit applied.', 'warn');
+        banner('<b>Connection interrupted.</b> Your transfer could not be completed. No amount was deducted. Please try again.', 'warn');
+        addHistory(tx, 'FAILED', '—');
+        el('pinCard').style.display = 'none';
+        el('transferCard').style.display = 'block';
+        return;
+      } else {
+        log('Simulated network interruption occurred <b>after</b> the ledger commit. On reconnect, the client reconciles status from the server rather than resubmitting — exactly one debit is recorded.', 'ok');
+      }
+    }
+
+    // commit exactly once
+    state.idempotencyKeys.add(tx.requestId);
+    state.balance -= tx.amount;
+    state.dailyUsed += tx.amount;
+    const ref = genRef();
+    addHistory(tx, 'SUCCESS', ref);
+
+    el('receiptBody').innerHTML = `
+      <div class="receipt-row"><span>Status</span><span class="badge SUCCESS">SUCCESS</span></div>
+      <div class="receipt-row"><span>Reference</span><span class="ref">${ref}</span></div>
+      <div class="receipt-row"><span>Recipient</span><span>${tx.name}</span></div>
+      <div class="receipt-row"><span>Bank</span><span>${tx.bank}</span></div>
+      <div class="receipt-row"><span>Account</span><span>${tx.acct}</span></div>
+      <div class="receipt-row"><span>Amount</span><span>${NGN(tx.amount)}</span></div>
+      <div class="receipt-row"><span>New balance</span><span>${NGN(state.balance)}</span></div>
+      <div class="receipt-row"><span>Date/time</span><span>${new Date().toLocaleString('en-GB')}</span></div>
+    `;
+    el('pinCard').style.display = 'none';
+    el('receiptCard').style.display = 'block';
+    log('Transfer '+ref+' completed: '+NGN(tx.amount)+' to '+tx.acct+' ('+tx.bank+'). Balance now '+NGN(state.balance)+'.', 'ok');
+  }
+
+  function addHistory(tx, status, ref){
+    state.history.unshift({time: new Date().toLocaleTimeString('en-GB'), name: tx.name, bank: tx.bank, amount: tx.amount, ref, status});
+    const rows = state.history.map(h => `<tr>
+        <td>${h.time}</td><td>${h.name}</td><td>${h.bank}</td><td>${NGN(h.amount)}</td>
+        <td>${h.ref}</td><td><span class="badge ${h.status}">${h.status}</span></td>
+      </tr>`).join('');
+    el('historyBody').innerHTML = rows;
+  }
+
+  // click anywhere while session expired -> if they click a "log in again" affordance, we just reauth on next proceed click
+  el('btnProceed').addEventListener('click', ()=>{ if(!state.sessionActive){ /* handled above via banner */ } });
+  document.body.addEventListener('click', e=>{
+    if (!state.sessionActive && e.target.closest('#btnProceed')) { /* no-op, message already shown */ }
+  });
+  // simple re-auth affordance: clicking the "SESSION EXPIRED" pill logs back in (demo convenience)
+  document.getElementById('statusStrip').addEventListener('click', e=>{
+    if (e.target.textContent && e.target.textContent.includes('SESSION EXPIRED')) reauth();
+  });
+
+  // ---------- Mock API replay (TC-016 / TC-017) ----------
+  el('btnReplay').addEventListener('click', ()=>{
+    let payload;
+    try { payload = JSON.parse(el('apiPayload').value); }
+    catch(err){
+      el('apiResult').innerHTML = '<div class="banner bad" style="margin-top:12px;"><b>400 Bad Request</b> — malformed JSON payload.</div>';
+      log('API replay: malformed JSON rejected with 400 Bad Request.', 'bad');
+      return;
+    }
+    const original = state.lastRequest;
+    const tampered = !original || payload.amount !== original.amount || payload.recipient_account !== original.recipient_account;
+    const injection = typeof payload.recipient_account === 'string' && /['";]|OR\s+1=1|<script/i.test(payload.recipient_account);
+
+    if (injection){
+      el('apiResult').innerHTML = '<div class="banner bad" style="margin-top:12px;"><b>400 Bad Request</b> — recipient_account failed input validation (rejected/sanitised, no query executed, no system error).</div>';
+      log('API replay: injection-style payload in recipient_account rejected at the validation layer.', 'bad');
+      return;
+    }
+    if (tampered){
+      el('apiResult').innerHTML = '<div class="banner bad" style="margin-top:12px;"><b>401 Unauthorized</b> — request signature no longer matches the original authenticated transaction (amount/account was modified after signing). Re-authentication required; no funds moved.</div>';
+      log('API replay: tampered payload (amount or account changed) rejected with 401 — signature/PIN binding invalidated.', 'bad');
+      return;
+    }
+    el('apiResult').innerHTML = '<div class="banner warn" style="margin-top:12px;"><b>409 Conflict</b> — request_id '+payload.request_id+' was already processed. Replaying an unmodified request does not create a second transaction.</div>';
+    log('API replay: identical payload replayed — idempotency key already used, no duplicate transfer created.', 'warn');
+  });
+
+  // ---------- Load / concurrency simulator (TC-018 / TC-019) ----------
+  el('btnLoadTest').addEventListener('click', async ()=>{
+    const n = Math.max(1, Math.min(500, parseInt(el('loadN').value)||50));
+    const amt = Math.max(1, parseInt(el('loadAmt').value)||100);
+    el('loadResult').innerHTML = '<p class="small-note">Running '+n+' concurrent requests…</p>';
+    const startBalance = state.balance;
+    let success=0, rejected=0, totalTime=0;
+    const times = [];
+
+    const jobs = Array.from({length:n}, (_, i) => new Promise(resolve=>{
+      const t0 = performance.now();
+      const delay = 40 + Math.random()*260;
+      setTimeout(()=>{
+        // Ledger lock simulated: each job checks-and-debits atomically against a shared counter
+        if (state.balance >= amt){
+          state.balance -= amt;
+          success++;
+        } else {
+          rejected++;
+        }
+        const t1 = performance.now();
+        times.push(t1-t0);
+        resolve();
+      }, delay);
+    }));
+
+    await Promise.all(jobs);
+    const avg = (times.reduce((a,b)=>a+b,0)/times.length).toFixed(0);
+    const max = Math.max(...times).toFixed(0);
+    const expectedDebit = success*amt;
+    const actualDebit = startBalance - state.balance;
+    const corrupted = expectedDebit !== actualDebit;
+
+    el('loadResult').innerHTML = `
+      <div class="banner ${corrupted?'bad':'ok'}">
+        <div>
+          <b>${success} succeeded, ${rejected} rejected</b> (insufficient balance) out of ${n} concurrent requests.<br>
+          Avg response time: ${avg} ms · Max: ${max} ms.<br>
+          Ledger integrity check: expected debit ${NGN(expectedDebit)}, actual debit ${NGN(actualDebit)} —
+          <b>${corrupted ? 'MISMATCH (possible race condition)' : 'consistent, no data corruption'}</b>.
+        </div>
+      </div>`;
+    refreshStrip();
+    log('Load test: '+n+' concurrent requests → '+success+' success / '+rejected+' rejected, avg '+avg+'ms, ledger '+(corrupted?'CORRUPTED':'consistent')+'.', corrupted?'bad':'ok');
+  });
+
+  log('Demo initialised. Sender account '+state.senderAcct+' funded with '+NGN(state.balance)+'.', 'ok');
+})();
+</script>
+</body>
+</html>
